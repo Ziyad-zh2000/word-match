@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16324f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Word Match</title>
+<style>
+:root{--bg:#0f2236;--panel:#16324f;--card:#ffffff;--back:#e0b65a;--ink:#14233a;--muted:#9fb3c8;--ok:#2fbf71;--bad:#e5484d;--accent:#5cc4a6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:#fff;font-family:"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:24px;letter-spacing:.5px}
+h1 span{color:var(--back)}
+.panel{background:var(--panel);border-radius:16px;padding:16px;margin:14px 0}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+select,button{font:inherit;border-radius:10px;border:0;padding:10px 14px}
+select{background:#0f2236;color:#fff;border:1px solid #2b4d70;width:100%}
+button{background:var(--accent);color:#06281f;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:#fff;border:1px solid #2b4d70}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>div{flex:1;min-width:150px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:#0f2236;border-radius:12px;padding:8px 14px;min-width:90px;text-align:center}
+.stat b{display:block;font-size:22px}
+.stat small{color:var(--muted)}
+.board{display:grid;gap:10px;margin-top:14px}
+.c{perspective:800px;height:110px;cursor:pointer}
+.c .in{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.c.open .in,.c.done .in{transform:rotateY(180deg)}
+.f{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px}
+.f.back{background:linear-gradient(135deg,var(--back),#c9922f);color:#3a2a07;font-size:30px;font-weight:800}
+.f.front{background:var(--card);color:var(--ink);transform:rotateY(180deg);line-height:1.25}
+.f.front.w{font-size:19px;font-weight:700}
+.f.front.d{font-size:14px;color:#3b4a5e}
+.c.done .f.front{background:#dff7ea;outline:3px solid var(--ok)}
+.c.wrong .f.front{outline:3px solid var(--bad)}
+.c.done{cursor:default}
+.hint{color:var(--muted);font-size:14px;margin:6px 0 0}
+.win{text-align:center}
+.win h2{margin:4px 0;font-size:28px}
+.stars{font-size:40px;letter-spacing:6px;color:var(--back)}
+.list{text-align:left;margin-top:12px}
+.item{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid #2b4d70}
+.item b{min-width:140px;color:var(--back)}
+.item span{color:#dbe6f1}
+.item i{display:block;color:var(--muted);font-size:13px}
+.hide{display:none}
+@media (max-width:600px){.c{height:96px}.f.front.w{font-size:16px}.f.front.d{font-size:12px}h1{font-size:20px}.stat{min-width:70px;padding:6px 10px}.stat b{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Word <span>Match</span></h1>
+    <div class="stats">
+      <div class="stat"><b id="time">0:00</b><small>Time</small></div>
+      <div class="stat"><b id="moves">0</b><small>Moves</small></div>
+      <div class="stat"><b id="pairs">0/0</b><small>Pairs</small></div>
+    </div>
+  </header>
+
+  <div class="panel" id="setup">
+    <div class="row">
+      <div><label>Words from</label><select id="lesson"></select></div>
+      <div><label>Level</label><select id="level">
+        <option value="4">Easy · 4 pairs</option>
+        <option value="6" selected>Normal · 6 pairs</option>
+        <option value="8">Hard · 8 pairs</option>
+      </select></div>
+      <div style="flex:0"><button id="start">Play ▶</button></div>
+    </div>
+    <p class="hint">Turn two cards. Match each word with its meaning. Fewer moves = more stars.</p>
+    <p class="hint" id="best"></p>
+  </div>
+
+  <div id="board" class="board"></div>
+
+  <div class="panel win hide" id="win"></div>
+</div>
+
+<script>
+const LESSONS=[
+/* ===== PHASE 1 · WEEK 1 ===== */
+{t:"Strong adjectives",i:"Don't say \"very\" + a simple word. Use one strong word. It sounds better and more natural.",n:"Don't use \"very\" with these words. Use \"really\" or \"absolutely\":",ne:"really exhausted / absolutely freezing",
+w:[["excellent","very good","The food at the restaurant was excellent."],
+["terrible","very bad","The traffic this morning was terrible."],
+["exhausted","very tired","I was exhausted after the long trip."],
+["huge","very big","Marrakech has a huge market."],
+["tiny","very small","They live in a tiny apartment."],
+["starving","very hungry","Let's eat. I'm starving!"],
+["freezing","very cold","It's freezing outside. Take your jacket."],
+["delighted","very happy","I'm delighted to meet you."],
+["tough","very difficult","It was a tough decision."],
+["essential","very important; you must have it","Sleep is essential for your health."],
+["furious","very angry","My boss was furious when I was late."],
+["filthy","very dirty","After the rain, my shoes were filthy."]],
+s:["How do you feel after a long day of work?","What is the weather like in Marrakech in winter?","Tell me about the best meal you ever had.","What is the most difficult thing you have ever done?","Describe the place where you live."]},
+
+{t:"Feelings",i:"Words to say exactly how you feel. Don't always say \"good\" or \"bad\".",n:"\"Embarrassed\" is not like French \"embarrassé\". In English it only means you feel stupid or shy in front of people.",ne:"I was embarrassed when I fell in the street.",
+w:[["worried","afraid that something bad will happen","I was worried about the families during the storm."],
+["relieved","happy because a problem is finished","I was relieved when the supplier finally arrived."],
+["annoyed","a little angry","I get annoyed when people are late."],
+["frustrated","angry because you can't do or change something","I felt frustrated because the internet kept cutting."],
+["disappointed","sad because something was not as good as you hoped","I was disappointed with the results."],
+["embarrassed","feeling stupid or shy in front of other people","I was embarrassed when I forgot his name."],
+["confused","you don't understand","I'm confused. Can you explain again?"],
+["nervous","a little afraid before something important","I always feel nervous before an interview."],
+["proud","happy because of something good you or others did","I'm proud of my team."],
+["grateful","you want to say thank you","I'm grateful for your help."],
+["excited","very happy about something that will happen","I'm excited about my trip to Spain."],
+["upset","sad and worried because something bad happened","She was upset after the bad news."]],
+s:["When was the last time you felt nervous?","What makes you frustrated at work?","When did you feel proud of yourself?","What do you do when you feel worried?","Tell me about a time you felt relieved."]},
+
+{t:"Personality",i:"Words to describe what people are like inside, not how they look.",
+w:[["friendly","kind and nice to people","My new colleague is very friendly."],
+["generous","happy to give money, time or things to others","My grandfather is a generous man."],
+["honest","always tells the truth","I need an honest answer."],
+["patient","can wait calmly without getting angry","You need to be patient with children."],
+["lazy","doesn't want to work or do things","He is too lazy to cook."],
+["shy","nervous and quiet with new people","She is shy at first, but then she talks a lot."],
+["stubborn","never changes his or her mind","My brother is stubborn. He never listens."],
+["reliable","you can trust this person to do things","Our driver is reliable. He is never late."],
+["hard-working","works a lot and very well","My mother is very hard-working."],
+["rude","not polite","It's rude to look at your phone during dinner."],
+["confident","sure about yourself and your abilities","She is confident when she speaks in public."],
+["polite","speaks and acts in a nice, respectful way","Please be polite to the guests."]],
+s:["Describe your best friend's personality.","Are you patient or impatient? Give an example.","What kind of people do you like to work with?"]},
+
+{t:"Appearance",i:"Words to describe how a person looks: body, hair and face.",n:"\"Fat\" can sound rude. Say this instead:",ne:"overweight / a bit heavy",
+w:[["tall","high; not short","My father is tall and thin."],
+["short","not tall","She is short, but she is very strong."],
+["slim","thin in a nice way","He is slim because he walks every day."],
+["overweight","heavier than is healthy","The doctor said I am a little overweight."],
+["curly hair","hair with a lot of circles","My sister has long curly hair."],
+["straight hair","hair with no circles","He has short straight hair."],
+["bald","has no hair on the head","My uncle is completely bald."],
+["beard","hair on a man's chin and face","He has a short black beard."],
+["good-looking","nice to look at; attractive","The actor is very good-looking."],
+["middle-aged","about 45 to 60 years old","A middle-aged man opened the door."],
+["elderly","old (a polite word)","We help elderly people in the village."],
+["pale","with a white face, often because you are sick","You look pale. Are you OK?"]],
+s:["Describe someone in your family: what do they look like?","Describe yourself physically.","Who do you look like more: your mother or your father?"]},
+
+{t:"Giving your opinion",i:"Start your sentence with these phrases when you give your opinion. They also give you time to think.",
+w:[["In my opinion","I think (formal)","In my opinion, the project needs more time."],
+["To be honest","I'm telling you the truth","To be honest, I didn't like the movie."],
+["Personally","for me (maybe not for others)","Personally, I prefer tea to coffee."],
+["It seems to me","I think, from what I see","It seems to me that he is tired."],
+["As far as I know","from what I know (I'm not 100% sure)","As far as I know, the shop opens at nine."],
+["I'm not sure","I don't know for certain","I'm not sure this is a good idea."],
+["I believe","I think strongly","I believe that education can change lives."],
+["From my point of view","the way I see it","From my point of view, the city is too crowded."],
+["I think","my idea is","I think we should leave now."],
+["If you ask me","my honest opinion is (informal)","If you ask me, the price is too high."],
+["I feel that","my opinion is (softer)","I feel that we need more information."],
+["I doubt","I don't think it is true or will happen","I doubt he will come today."]],
+s:["In your opinion, what is the best city in Morocco? Why?","To be honest, what do you think about social media?","Personally, do you prefer living in a city or a village?"]},
+
+/* ===== WEEK 2 ===== */
+{t:"Agreeing and disagreeing",i:"In discussions and meetings, you need to agree or disagree politely.",
+w:[["I agree","I have the same opinion","I agree with you. We should start early."],
+["Exactly","yes, that is 100% right","Exactly! That's what I wanted to say."],
+["Fair enough","OK, that is reasonable","Fair enough. Let's do it your way."],
+["I see your point","I understand your idea (but...)","I see your point, but I still think it's expensive."],
+["I disagree","I have a different opinion","I disagree. I think the plan is too risky."],
+["Not really","no, not exactly","Not really. I think it was too long."],
+["That's a good point","your idea is smart","That's a good point. I didn't think about it."],
+["It depends","the answer changes with the situation","It depends on the weather."],
+["Absolutely","yes, 100%","Absolutely! I love the idea."],
+["You're right","what you say is true","You're right. I made a mistake."],
+["I don't think so","I think the answer is no","Will it rain? I don't think so."],
+["Maybe you're right","it's possible you are correct","Maybe you're right. Let's try again."]],
+s:["Do you agree that everybody should learn English? Why?","Is it better to work in an office or in the field? It depends on what?","Tell me something many people believe, but you disagree with."]},
+
+{t:"Daily routine",i:"Verbs you use every day to talk about your day.",
+w:[["wake up","stop sleeping","I usually wake up at seven."],
+["get dressed","put on your clothes","I get dressed quickly in the morning."],
+["have a shower","wash your body under water","I have a shower every morning."],
+["brush my teeth","clean my teeth","I brush my teeth twice a day."],
+["commute","the trip to work and back every day","My commute takes one hour."],
+["take a nap","sleep for a short time during the day","I like to take a nap after lunch."],
+["do the dishes","wash the plates and cups","Can you do the dishes tonight?"],
+["make the bed","put the sheets nicely on the bed","I make the bed every morning."],
+["get home","arrive at your house","I get home at six."],
+["set the alarm","make the clock ring at a time","I set the alarm for six o'clock."],
+["go to bed","go to sleep at night","I go to bed at eleven."],
+["oversleep","sleep too long and wake up late","Don't oversleep tomorrow!"]],
+s:["Describe your typical morning.","How long is your commute, and how do you travel?","What do you do in the evening before you go to bed?"]},
+
+{t:"The home",i:"Parts of a house and words for living somewhere.",
+w:[["living room","the room where you sit and watch TV","We watch TV in the living room."],
+["bedroom","the room where you sleep","My bedroom is small but quiet."],
+["bathroom","the room with a toilet and shower","The bathroom is next to the kitchen."],
+["roof","the top of a building","In summer we sleep on the roof."],
+["stairs","steps to go up and down","Be careful on the stairs."],
+["neighbor","a person who lives next to you","Our neighbor is very friendly."],
+["rent","money you pay every month to live in a house","The rent is too high in this area."],
+["furniture","tables, chairs, beds, sofas","We bought new furniture for the living room."],
+["balcony","a small outside area on a high floor","I drink my coffee on the balcony."],
+["ceiling","the top inside part of a room","There is a crack in the ceiling."],
+["landlord","the owner of the house you pay to live in","I called the landlord about the water."],
+["garage","a room or building for a car","He keeps his car in the garage."]],
+s:["Describe your home. How many rooms does it have?","What is your favorite place in your house? Why?","Do you know your neighbors well?"]},
+
+{t:"Cooking",i:"Words to talk about food and how you make it.",
+w:[["boil","cook in very hot water","Boil the water before you add the pasta."],
+["fry","cook in hot oil","My mother likes to fry fish."],
+["chop","cut into small pieces","Chop the onions and tomatoes."],
+["bake","cook in an oven","We bake bread every Friday."],
+["stir","move food around with a spoon","Stir the soup slowly."],
+["recipe","instructions to cook a dish","This is my grandmother's recipe."],
+["oven","a hot box for cooking bread and cakes","The cake is in the oven."],
+["leftovers","food that you didn't finish","We had leftovers for dinner."],
+["grill","cook over fire or very hot metal","We grill meat on Eid."],
+["peel","take the skin off fruit or vegetables","Peel the potatoes first."],
+["frying pan","a flat pan for cooking with oil","Put some oil in the frying pan."],
+["ingredients","all the things you need to make a dish","What are the ingredients for couscous?"]],
+s:["Explain how to make Moroccan tea.","What is a dish you can cook? How do you make it?","Who cooks in your family?"]},
+
+{t:"Food and taste",i:"Words to describe how food tastes. Don't only say \"good\" or \"not good\".",
+w:[["delicious","tastes very good","The tajine was delicious."],
+["spicy","hot in your mouth, with chili","I can't eat spicy food."],
+["salty","has a lot of salt","The soup is too salty."],
+["sweet","has a lot of sugar","Moroccan tea is very sweet."],
+["bitter","strong, not sweet; like black coffee","Coffee without sugar is bitter."],
+["fresh","new; made or picked recently","We buy fresh bread every morning."],
+["raw","not cooked","Don't eat raw chicken."],
+["tasteless","has no flavor","The hospital food was tasteless."],
+["sour","tastes like lemon","This yogurt is a little sour."],
+["crispy","hard and makes a noise when you eat it","I love crispy bread."],
+["greasy","has too much oil","The fries were too greasy."],
+["tender","soft and easy to cut or eat","The meat was very tender."]],
+s:["Describe your favorite Moroccan dish. How does it taste?","Do you like spicy food?","What food do you not like? Why?"]},
+
+/* ===== WEEK 3 ===== */
+{t:"Weather and seasons",i:"People often start a conversation by talking about the weather.",
+w:[["sunny","with a lot of sun","It's sunny today. Let's go out."],
+["cloudy","the sky is grey and full of clouds","The sky is cloudy this morning."],
+["windy","with a lot of strong air moving","It's too windy to go to the beach."],
+["humid","the air feels wet and heavy","Casablanca is humid in summer."],
+["heatwave","many very hot days together","There was a heatwave in July."],
+["storm","very bad weather with wind and rain","The storm closed the mountain road."],
+["forecast","what the weather will be like soon","The forecast says it will rain tomorrow."],
+["snowfall","snow coming down from the sky","The snowfall blocked the villages."],
+["drizzle","very light rain","It's only a drizzle. We don't need an umbrella."],
+["mild","not too hot and not too cold","Winter in Agadir is mild."],
+["chilly","a little cold","It's chilly tonight. Take a sweater."],
+["scorching","extremely hot","It was scorching in August."]],
+s:["What is your favorite season? Why?","Describe the weather today.","How does the weather affect your work?"]},
+
+{t:"Time expressions",i:"Words that connect your sentences to time and make them more exact.",
+w:[["nowadays","these days; now (compared to the past)","Nowadays, everyone has a smartphone."],
+["recently","not long ago","I recently started learning English."],
+["eventually","after a long time; in the end","He eventually found a job."],
+["in advance","before the time; early","Please book the hotel in advance."],
+["on time","at the correct time; not late","The bus arrived on time."],
+["at the moment","now","I'm busy at the moment."],
+["so far","until now","So far, everything is going well."],
+["from time to time","sometimes, not often","I visit my uncle from time to time."],
+["at once","immediately; now","Come here at once!"],
+["for ages","for a very long time","I haven't seen him for ages."],
+["in the meantime","while you wait for something","The doctor is coming. In the meantime, please sit down."],
+["the day after tomorrow","in two days","We leave the day after tomorrow."]],
+s:["What have you learned so far in this program?","What are you working on at the moment?","What do people do nowadays that they didn't do before?"]},
+
+{t:"Family and relationships",i:"Words to talk about your family and the people close to you.",
+w:[["relatives","people in your family","All our relatives came to the wedding."],
+["cousin","the child of your uncle or aunt","My cousin lives in Casablanca."],
+["in-laws","the family of your husband or wife","She visits her in-laws every weekend."],
+["get married","become husband and wife","They want to get married next year."],
+["raise","take care of a child until it is an adult","My mother raised five children."],
+["close to","have a strong, warm relationship with","I'm very close to my brother."],
+["only child","a child with no brothers or sisters","He is an only child."],
+["engaged","has promised to marry someone","My sister is engaged."],
+["grandparents","the parents of your mother or father","My grandparents live in the village."],
+["nephew","the son of your brother or sister","My nephew is five years old."],
+["niece","the daughter of your brother or sister","My niece loves drawing."],
+["divorced","no longer married","His parents are divorced."]],
+s:["Tell me about your family.","Who are you closest to in your family? Why?","How do Moroccan families celebrate weddings?"]},
+
+{t:"Shopping",i:"Words you need in a shop, a market or a mall.",
+w:[["discount","a lower price","Is there a discount on this jacket?"],
+["receipt","the paper that shows what you paid","Can I have the receipt, please?"],
+["cash","money in coins and notes, not a card","Do you accept cash?"],
+["afford","have enough money to buy","I can't afford a new car."],
+["refund","money given back to you","I want a refund. The phone doesn't work."],
+["queue","a line of people waiting","There was a long queue at the bank."],
+["try on","put on clothes to see if they are good","Can I try on these shoes?"],
+["bargain","something good at a low price","This bag was a real bargain."],
+["change","the money you get back when you pay too much","Keep the change."],
+["shop assistant","a person who works in a store and helps customers","The shop assistant was very helpful."],
+["on sale","cheaper than normal for a short time","These shirts are on sale."],
+["pay by card","pay with a bank card, not cash","Can I pay by card?"]],
+s:["Where do you usually go shopping?","Tell me about the best bargain you ever found.","Do you prefer paying cash or by card? Why?"]},
+
+{t:"Clothes",i:"Words to talk about clothes, sizes and style.",
+w:[["jacket","a short coat","Take a warm jacket. It's cold."],
+["sneakers","sports shoes","I wear sneakers every day."],
+["tight","too small; close to the body","These jeans are too tight."],
+["loose","big and comfortable; not close to the body","I like loose clothes in summer."],
+["size","how big or small clothes are","What size are you?"],
+["fit","be the right size for you","This shirt doesn't fit me."],
+["outfit","all the clothes you wear together","I love your outfit!"],
+["wear","have clothes on your body","What do you usually wear to work?"],
+["scarf","a long piece of cloth for your neck","Wear a scarf. It's windy."],
+["gloves","clothes for your hands","My hands are cold. Where are my gloves?"],
+["belt","a long strip you wear around your waist","These trousers need a belt."],
+["fashionable","modern and popular in style","She always wears fashionable clothes."]],
+s:["What do you usually wear to work?","What do you wear for special occasions?","Do you prefer tight or loose clothes?"]},
+
+/* ===== WEEK 4 ===== */
+{t:"Free time and hobbies",i:"Words to talk about what you do when you are not working.",
+w:[["hobby","something you like to do in your free time","My favorite hobby is reading."],
+["hang out","spend time with friends, relaxing","I hang out with my friends on Fridays."],
+["relax","rest and feel calm","On Sunday I just relax at home."],
+["go for a walk","walk outside for pleasure","Let's go for a walk after dinner."],
+["keen on","like something a lot","I'm keen on photography."],
+["binge-watch","watch many episodes of a series at one time","I binge-watch series on the weekend."],
+["board game","a game on a table, like chess","We play a board game with my nephews."],
+["get bored","start to feel there is nothing interesting to do","I get bored when I stay at home too long."],
+["free time","time when you are not working","What do you do in your free time?"],
+["gardening","taking care of plants and flowers","My father loves gardening."],
+["go camping","sleep in a tent outside","We go camping in the mountains in summer."],
+["video games","games you play on a screen","My brother plays video games all night."]],
+s:["What do you do in your free time?","Who do you usually hang out with?","Is there a hobby you want to start?"]},
+
+{t:"Sports and fitness",i:"Words to talk about sport and exercise.",
+w:[["work out","do exercise to make your body strong","I work out three times a week."],
+["gym","a place with machines for exercise","The gym is near my house."],
+["coach","the person who trains a team or player","Our coach is very strict."],
+["match","a game between two teams","Did you watch the match last night?"],
+["beat","win against someone","Morocco beat Spain."],
+["score","get a goal or point","He scored two goals."],
+["injury","damage to your body, for example in sport","He can't play because of an injury."],
+["warm up","do easy exercise before sport","Always warm up before you run."],
+["team","a group of players who play together","Which team do you support?"],
+["referee","the person who controls the match","The referee gave a red card."],
+["draw","a game where both teams have the same score","The match ended in a draw."],
+["stadium","a big place where people watch matches","The stadium was full."]],
+s:["Do you do any sport? How often?","Tell me about a match you will never forget.","Why do some people stop exercising?"]},
+
+{t:"Places in town",i:"Places in a city and words to describe them.",
+w:[["town hall","the building of the local government","I went to the town hall to get a document."],
+["pharmacy","a shop that sells medicine","The pharmacy closes at ten."],
+["crowded","full of people","The market is always crowded on Sunday."],
+["neighborhood","the area around your home","I grew up in a quiet neighborhood."],
+["square","an open public place in a city","Jemaa el-Fna is a famous square."],
+["traffic lights","red, yellow and green lights on the road","Turn right at the traffic lights."],
+["sidewalk","the path for people next to the road","Walk on the sidewalk, not on the road."],
+["pedestrian","a person who is walking, not driving","This street is only for pedestrians."],
+["post office","a place where you send letters","The post office is next to the bank."],
+["bus stop","the place where the bus stops for people","Wait for me at the bus stop."],
+["mosque","a place where Muslims pray","The mosque is very old."],
+["parking lot","an area to leave cars","The parking lot is full."]],
+s:["Describe your neighborhood.","What is your favorite place in Marrakech?","What would you change in your city?"]},
+
+{t:"Directions",i:"How to ask for the way and how to explain it to someone.",
+w:[["turn left","go to the left","Turn left after the mosque."],
+["turn right","go to the right","Turn right at the pharmacy."],
+["go straight","continue in the same direction","Go straight for two hundred meters."],
+["roundabout","a round place where roads meet","Take the second exit at the roundabout."],
+["corner","the place where two streets meet","The café is on the corner."],
+["opposite","on the other side, facing","The bank is opposite the post office."],
+["next to","very near; at the side of","The pharmacy is next to the school."],
+["get lost","not know where you are","It's easy to get lost in the old medina."],
+["far from","a long distance from","The village is far from the city."],
+["cross the street","go from one side of the road to the other","Be careful when you cross the street."],
+["block","the distance from one street to the next","The hotel is two blocks from here."],
+["map","a picture that shows roads and places","Can you show me on the map?"]],
+s:["Explain how to go from your house to the nearest market.","Have you ever got lost? What happened?","How far is your work from your home?"]},
+
+{t:"Small talk",i:"Phrases to start a conversation with someone new, or someone you haven't seen for a long time.",
+w:[["How's it going","How are you? (informal)","Hi Sam! How's it going?"],
+["Long time no see","we haven't met for many months","Long time no see! How are you?"],
+["Nice to meet you","I'm happy to meet you for the first time","Nice to meet you. I'm Ziyad."],
+["What do you do","a question about someone's job","So, what do you do?"],
+["How was your weekend","Did you have good Saturday and Sunday?","How was your weekend?"],
+["Not bad","OK; quite good","Not bad, thanks. And you?"],
+["Take care","be safe (said when you leave)","Bye! Take care."],
+["Catch you later","see you later (informal)","I have to go. Catch you later!"],
+["What's up","Hello, any news? (informal)","Hey! What's up?"],
+["See you soon","I will see you again soon","Thanks for coming. See you soon!"],
+["Good to see you","I'm happy to see you again","Good to see you again, Karim."],
+["Have a nice day","I hope your day is good","Thank you. Have a nice day!"]],
+s:["Imagine you meet a new colleague from another country. What do you say?","How was your weekend?","What do you usually talk about with people you just met?"]},
+
+/* ===== PHASE 2 · WEEK 5 ===== */
+{t:"Phrasal verbs: daily life",i:"Verb + small word = a new meaning. People use these verbs all the time.",
+w:[["turn on","start a machine or light","Can you turn on the light?"],
+["turn off","stop a machine or light","Turn off your phone in the meeting."],
+["pick up","go and get someone or something","I pick up my sister from school."],
+["put on","start wearing clothes","Put on your jacket. It's cold."],
+["take off","remove clothes; a plane leaves the ground","Please take off your shoes."],
+["look for","try to find","Can you help me look for my keys?"],
+["throw away","put in the trash","Don't throw away the old papers."],
+["running late","going to be late","Sorry, I'm running late."],
+["get up","leave your bed","I get up at six every day."],
+["sit down","go from standing to sitting","Please sit down."],
+["go out","leave the house to have fun","Do you want to go out tonight?"],
+["put away","put something back in its place","Put away your toys, please."]],
+s:["What do you put on before you go to work?","What do you do when you are running late?","What do you often look for at home?"]},
+
+{t:"Phrasal verbs: work",i:"Verbs you hear a lot in meetings and emails.",
+w:[["set up","organize or start something","We set up a meeting with the partners."],
+["carry out","do a task or activity","We carry out field visits every week."],
+["follow up","check later what happened","I will follow up with the supplier."],
+["put off","move to a later time","Don't put off the report."],
+["deal with","take action to solve something","I deal with suppliers every day."],
+["come up with","think of an idea or plan","We need to come up with a new idea."],
+["fill in","write information in a form","Please fill in this form."],
+["hand in","give your work to someone","I have to hand in the report on Friday."],
+["sign up","put your name on a list to join","I want to sign up for the course."],
+["go over","look at something again carefully","Let's go over the budget together."],
+["take on","accept new work or responsibility","I can't take on more work this month."],
+["call off","cancel","They had to call off the visit."]],
+s:["What tasks do you carry out every week?","How do you deal with a difficult supplier?","Tell me about a time you came up with a good idea."]},
+
+{t:"Phrasal verbs: people",i:"Verbs to talk about relationships between people.",
+w:[["get along with","have a good relationship with","I get along with my colleagues."],
+["look after","take care of","She has to look after her old mother."],
+["count on","trust someone to help you","You can count on me."],
+["look up to","admire and respect","I look up to my father."],
+["catch up","talk about what is new in your lives","Let's meet and catch up."],
+["let down","not do what someone hoped","I felt let down by my friend."],
+["fall out","stop being friends after a fight","They fall out about money all the time."],
+["make up","become friends again after a fight","We always make up after a fight."],
+["bring up","raise a child","My grandmother had to bring up six children."],
+["grow up","become an adult","I want to be a doctor when I grow up."],
+["go out with","have a romantic relationship with","He wants to go out with Sara."],
+["turn down","say no to an offer","She had to turn down the job."]],
+s:["Who do you look up to? Why?","Who can you always count on?","Do you get along with everyone at work?"]},
+
+{t:"Phrasal verbs: problems",i:"Verbs to talk about a problem and how you solve it.",
+w:[["run out of","have no more of something","We always run out of hay in January."],
+["break down","stop working (a car or machine)","Old trucks often break down on the mountain road."],
+["sort out","solve; fix","Don't worry. I will sort out the problem."],
+["figure out","understand or find the answer","I can't figure out this exercise."],
+["give up","stop trying","Never give up on your dreams."],
+["put up with","accept something bad without complaining","I can't put up with this noise."],
+["get over","feel better after something bad","It took him months to get over the earthquake."],
+["go wrong","have a problem; not happen as planned","What can go wrong?"],
+["look into","try to find out more about a problem","We will look into the complaint."],
+["run into","meet a problem or a person by chance","We may run into problems with the road."],
+["fall behind","be slower than planned","We don't want to fall behind schedule."],
+["end up","be in a situation at the end, not planned","We always end up eating too much."]],
+s:["Tell me about a time something went wrong at work.","What do you do when you run out of time?","What problem did you sort out recently?"]},
+
+{t:"Linking words: adding and contrasting",i:"Words that connect ideas. With them, you can speak longer without stopping.",
+w:[["moreover","also, and more importantly (formal)","The house is cheap. Moreover, it's close to my work."],
+["in addition","also; plus","In addition, we gave each family a blanket."],
+["as well","too; also (at the end of a sentence)","I speak French as well."],
+["however","but (at the start of a sentence)","The plan is good. However, it's expensive."],
+["although","but; it's surprising that","Although it was raining, we went out."],
+["despite","not stopped by something","Despite the snow, we reached the village."],
+["on the other hand","when you look at the other side","The city is exciting. On the other hand, it's noisy."],
+["whereas","but in contrast","I like tea, whereas my sister likes coffee."],
+["also","and; too","I also need a new phone."],
+["even though","but; it's surprising that (strong)","Even though he was tired, he finished the work."],
+["instead","in place of something else","There was no tea, so I drank coffee instead."],
+["apart from","except; not including","Apart from the cold, the trip was great."]],
+s:["Compare living in Marrakech and living in a village.","What are the good and bad sides of your job?","Talk about something you did although it was difficult."]},
+
+/* ===== WEEK 6 ===== */
+{t:"Linking words: cause and result",i:"Words to explain why something happened and what happened next.",
+w:[["because of","the reason is (+ a noun)","The road was closed because of the snow."],
+["due to","because of (formal)","The meeting was cancelled due to the storm."],
+["so that","with the purpose that","I left early so that I could catch the bus."],
+["therefore","for this reason (formal)","Prices went up. Therefore, we changed supplier."],
+["as a result","this is what happened after","It didn't rain. As a result, there was no grass."],
+["that's why","this is the reason","I was sick. That's why I didn't come."],
+["since","because","Since you're here, let's start."],
+["otherwise","if not","Hurry up, otherwise we'll miss the bus."],
+["consequently","as a result (formal)","The truck broke down. Consequently, the delivery was late."],
+["thanks to","because of something good","Thanks to your help, we finished early."],
+["for this reason","because of this","The road is dangerous. For this reason, we drive slowly."],
+["in order to","to; with the goal of","I study every day in order to improve."]],
+s:["Why did you choose your job?","What happens in the villages when it doesn't rain?","Why is learning English important for you?"]},
+
+{t:"Linking words: time and order",i:"Words to tell something in order, from the beginning to the end.",
+w:[["first of all","before anything else","First of all, let me introduce myself."],
+["meanwhile","at the same time","I was cooking. Meanwhile, my brother was cleaning."],
+["as soon as","immediately when","Call me as soon as you arrive."],
+["until","up to the time when","Wait here until I come back."],
+["by the time","when (something had already happened)","By the time we arrived, the shop was closed."],
+["in the end","finally, after everything","In the end, everything was fine."],
+["later on","at some time after now","We can discuss it later on."],
+["once","when; after","Once you finish, send me the file."],
+["then","next; after that","Open the box, then take out the papers."],
+["after that","next","We had lunch. After that, we visited the families."],
+["finally","at last; the last thing","Finally, the bus arrived."],
+["while","during the time that","I listen to music while I drive."]],
+s:["Describe the steps of a working day, from beginning to end.","What do you do as soon as you get home?","Tell me about a day when everything went wrong, but in the end it was fine."]},
+
+{t:"Conversation helpers",i:"People use these words to get time to think. They make your English sound natural.",n:"Instead of \"uh\" and \"mmm\", use these words when you are thinking:",ne:"Well... / Let me think...",
+w:[["well","a word to start an answer","Well, it's a long story."],
+["actually","in fact; really","Actually, I've never been there."],
+["I mean","to explain better what I said","It was good. I mean, not perfect, but good."],
+["you know","a word to keep talking","It's, you know, a small village."],
+["kind of","a little; partly","I'm kind of tired today."],
+["anyway","to change the topic","Anyway, let's talk about something else."],
+["by the way","to add a new topic","By the way, did you call Ahmed?"],
+["let me think","give me a moment to think","Hmm, let me think about it."],
+["sort of","a little; not exactly","It's sort of difficult to explain."],
+["basically","in simple words","Basically, we need more money."],
+["to be fair","to be honest and just","To be fair, he tried his best."],
+["in other words","to say it differently","He's not coming. In other words, we start without him."]],
+s:["Tell me about your last holiday. Use \"well\", \"actually\" and \"anyway\".","What are you kind of worried about these days?","By the way, what are your plans for this weekend?"]},
+
+{t:"Asking for clarification",i:"When you don't understand, these phrases help you ask politely without feeling embarrassed.",
+w:[["Could you repeat that","please say it again","Sorry, could you repeat that?"],
+["What do you mean","explain your idea","What do you mean by \"impact\"?"],
+["more slowly","at a lower speed","Could you speak more slowly, please?"],
+["I didn't catch that","I couldn't hear or understand you","Sorry, I didn't catch that."],
+["How do you spell it","tell me the letters of the word","How do you spell it?"],
+["Do you mean","to check if you understood","Do you mean next Monday or this Monday?"],
+["What does it mean","asking the meaning of a word","What does it mean?"],
+["Let me make sure","I want to check","Let me make sure I understand."],
+["Pardon","sorry, what did you say? (polite)","Pardon? I didn't hear you."],
+["Could you explain","please help me understand","Could you explain this part again?"],
+["What's the word for","I don't know the English word","What's the word for a man who sells vegetables?"],
+["Is that right","is that correct","You start at nine. Is that right?"]],
+s:["What do you say when you don't understand a word in a meeting?","Have you ever pretended to understand? What happened?","Ask me three questions to clarify something."]},
+
+{t:"Telling a story",i:"Phrases that make your story interesting and easy to follow.",
+w:[["it all started","the story began","It all started when I lost my phone."],
+["at first","at the beginning","At first, I didn't like the city."],
+["suddenly","quickly and with no warning","Suddenly, the lights went off."],
+["luckily","by good luck","Luckily, nobody was hurt."],
+["unfortunately","sadly; by bad luck","Unfortunately, the bus was full."],
+["it turned out","we discovered later that","It turned out that he was my neighbor."],
+["to my surprise","I didn't expect this","To my surprise, she spoke Darija."],
+["the next day","one day after","The next day, we went back to the village."],
+["a few days later","some days after","A few days later, he called me."],
+["all of a sudden","suddenly","All of a sudden, it started to rain."],
+["at that moment","exactly at that time","At that moment, the phone rang."],
+["believe it or not","this is true, but surprising","Believe it or not, I won the prize."]],
+s:["Tell me a story about something funny that happened to you.","Tell me about a day you will never forget.","Tell me about a surprise you had."]},
+
+/* ===== WEEK 7 ===== */
+{t:"Travel and the airport",i:"Words you need at the airport and when you travel.",
+w:[["flight","a trip on a plane","My flight leaves at six."],
+["boarding pass","the card you need to get on the plane","Please show your boarding pass."],
+["luggage","bags you take when you travel","I have too much luggage."],
+["delay","when something happens later than planned","There is a two-hour delay."],
+["check in","show your ticket and give your bags (airport or hotel)","You must check in two hours before the flight."],
+["passport","the document you need to travel to other countries","Don't forget your passport."],
+["departure","when a plane, train or bus leaves","The departure time changed."],
+["arrival","when a plane, train or bus arrives","What is the arrival time?"],
+["gate","the door where you get on the plane","Our flight leaves from gate 12."],
+["customs","the place where they check what you bring into a country","We waited a long time at customs."],
+["one-way ticket","a ticket to go, but not to come back","I bought a one-way ticket to Paris."],
+["jet lag","feeling tired after a long flight to a different time zone","I had jet lag for three days."]],
+s:["Have you ever traveled by plane? Tell me about it.","Where would you like to travel? Why?","What do you always take with you when you travel?"]},
+
+{t:"Hotels",i:"How to book a room and talk at a hotel.",
+w:[["book","ask to keep a room or seat for you","I want to book a room for two nights."],
+["reservation","a room or table that is kept for you","I have a reservation under the name Ziyad."],
+["available","free; you can have it","Is there a room available?"],
+["single room","a room for one person","I'd like a single room, please."],
+["check out","pay and leave the hotel","We have to check out before noon."],
+["reception","the desk at the entrance of a hotel","Ask at the reception."],
+["view","what you can see from a place","The room has a beautiful view."],
+["cancel","say that something will not happen","I need to cancel my reservation."],
+["guest","a person who stays in a hotel","The hotel has 50 guests tonight."],
+["key card","a plastic card that opens your room","My key card doesn't work."],
+["breakfast included","the morning meal is in the price","Is breakfast included?"],
+["fully booked","no free rooms","Sorry, we are fully booked."]],
+s:["Call a hotel and book a room. What do you say?","What is important for you in a hotel?","Tell me about a place you stayed in."]},
+
+{t:"Transport and roads",i:"Words about roads, cars and getting from place to place.",
+w:[["traffic jam","many cars that cannot move","We were stuck in a traffic jam for an hour."],
+["highway","a big, fast road between cities","Take the highway to Casablanca."],
+["fare","the money you pay for a taxi, bus or train","The taxi fare was fifty dirhams."],
+["lift","a free ride in someone's car","Can you give me a lift to the station?"],
+["pothole","a hole in the road","Be careful. There's a big pothole."],
+["detour","a longer, different way","We took a detour because the road was closed."],
+["flat tire","a tire with no air","We had a flat tire on the way."],
+["slippery","easy to fall or slide on","The road is slippery after the rain."],
+["driver's license","the card that says you can drive","Can I see your driver's license?"],
+["fuel","gas or diesel for a car","We need to buy fuel before the mountains."],
+["speed limit","the fastest you are allowed to drive","The speed limit here is 60."],
+["rush hour","the busy time when people go to or from work","Don't drive at rush hour."]],
+s:["Describe a road you travel on often.","What problems do you have on the road in winter?","What is the best way to travel in Morocco?"]},
+
+{t:"Nature and landscape",i:"Words to describe nature, like the Atlas Mountains.",
+w:[["valley","low land between mountains","The village is in a green valley."],
+["hill","a small mountain","We climbed the hill behind the village."],
+["peak","the top of a mountain","Toubkal is the highest peak in North Africa."],
+["stream","a small river","The children play near the stream."],
+["cliff","a very high, straight wall of rock","Don't go near the cliff."],
+["path","a small, narrow way to walk","We walked on a narrow path."],
+["dust","very small dry dirt in the air","There is a lot of dust in summer."],
+["rock","a big hard stone","A rock fell on the road."],
+["forest","a big area with many trees","There is a cedar forest near Azrou."],
+["desert","a very dry place with sand","We visited the desert near Merzouga."],
+["lake","a big area of water with land around it","We had a picnic by the lake."],
+["cave","a big hole in a mountain","They found an old cave in the mountain."]],
+s:["Describe the landscape around your city.","Do you prefer the mountains or the sea? Why?","Describe the most beautiful place in nature you have seen."]},
+
+{t:"Animals and farming",i:"Words about animals and farm work.",
+w:[["flock","a group of sheep or goats","He has a flock of twenty sheep."],
+["lamb","a baby sheep","The ewe had a lamb last week."],
+["ewe","a female sheep","Each family received three ewes."],
+["ram","a male sheep","The ram is stronger than the ewes."],
+["shepherd","a person who takes care of sheep","The shepherd takes the sheep to the hills."],
+["barn","a farm building for animals","The sheep sleep in the barn in winter."],
+["graze","eat grass in a field","The sheep graze in the valley."],
+["vet","an animal doctor","We called the vet because a sheep was sick."],
+["goat","an animal like a sheep, with horns and short hair","Goats can climb the trees."],
+["cow","a big farm animal that gives milk","The cow gives ten liters of milk a day."],
+["donkey","an animal like a small horse, used to carry things","The donkey carries water to the village."],
+["hay","dry grass for animals to eat","We bought hay for the winter."]],
+s:["Describe a farm or a village you know.","How do families take care of their sheep in winter?","What are the biggest problems for shepherds in the mountains?"]},
+
+/* ===== WEEK 8 ===== */
+{t:"Health and the body",i:"Words to say what hurts and how you feel.",
+w:[["headache","pain in your head","I have a terrible headache."],
+["sore throat","pain in your throat when you swallow","I can't talk. I have a sore throat."],
+["cough","the noise when air comes out of your chest fast","He has a bad cough."],
+["fever","when your body is too hot because you are sick","The child has a high fever."],
+["back pain","pain in the spine area","I have back pain after the long drive."],
+["dizzy","feeling that everything is turning around you","I feel dizzy. I need to sit down."],
+["ache","a pain that continues","My whole body aches."],
+["rest","stop and relax to get better","The doctor told me to rest."],
+["stomachache","pain in your belly","I ate too much. Now I have a stomachache."],
+["sneeze","air comes out of your nose suddenly: \"Atchoo!\"","The dust makes me sneeze."],
+["runny nose","water coming out of your nose","I have a cold and a runny nose."],
+["allergy","your body reacts badly to something","I have an allergy to cats."]],
+s:["What do you do when you have a headache?","How do you stay healthy?","Tell me about a time you were sick."]},
+
+{t:"At the doctor",i:"Words you need at the doctor or the pharmacy.",
+w:[["appointment","a fixed time to meet someone","I have an appointment with the doctor at ten."],
+["prescription","the paper from the doctor for your medicine","The pharmacy needs your prescription."],
+["symptoms","signs that you are sick","What are your symptoms?"],
+["check-up","a general medical exam","I go for a check-up every year."],
+["pill","a small piece of medicine you swallow","Take one pill after each meal."],
+["side effects","bad things a medicine can cause","This medicine has no side effects."],
+["recover","become healthy again","He needs two weeks to recover."],
+["blood test","a medical check of the red liquid in your body","The doctor asked for a blood test."],
+["nurse","a person who helps doctors and cares for sick people","The nurse took my temperature."],
+["clinic","a small place where doctors see patients","There is a clinic in the village."],
+["emergency","a dangerous situation that needs help now","Call 150 in an emergency."],
+["medicine","something you take to get better","Did you take your medicine?"]],
+s:["Explain to a doctor that you have a fever and a cough.","How often do you go for a check-up?","What do you do to recover quickly when you are sick?"]},
+
+{t:"Money and banks",i:"Words you need at the bank and with money.",
+w:[["account","where the bank keeps your money","I want to open a bank account."],
+["withdraw","take money out of the bank","I need to withdraw some money."],
+["deposit","put money into the bank","I deposit my salary every month."],
+["loan","money you borrow and pay back later","They took a loan to build the house."],
+["save","keep money to use later","I save a little money every month."],
+["transfer","send money from one account to another","I made a transfer to my brother."],
+["ATM","a machine in the street that gives you money","Is there an ATM near here?"],
+["balance","how much money is in your account","Let me check my balance."],
+["income","the money you earn","His income is not very high."],
+["expenses","the money you spend","Our expenses are too high this month."],
+["debt","money you must pay back","He has a lot of debt."],
+["coin","metal money","I need a coin for the parking machine."]],
+s:["How do you manage your money?","What are you saving money for?","Explain how to send money to someone in Morocco."]},
+
+{t:"Prices and bargaining",i:"How to ask the price and negotiate with a seller.",
+w:[["How much is it","what is the price","How much is it?"],
+["expensive","costs a lot of money","This phone is too expensive."],
+["cheap","costs little money","Vegetables are cheap in the souk."],
+["worth it","good enough for the money or effort","It's expensive, but it's worth it."],
+["rip-off","much too expensive; not fair","Two hundred dirhams? That's a rip-off!"],
+["a good deal","a low price for something nice","Three for fifty is a good deal."],
+["lower the price","make the price smaller","Can you lower the price a little?"],
+["best price","the lowest price the seller can give","What's your best price?"],
+["reasonable","fair; not too expensive","The price is reasonable."],
+["overpriced","the price is higher than it should be","Food at the airport is overpriced."],
+["half price","50% less than normal","I bought these shoes at half price."],
+["for free","you don't pay anything","The children can enter for free."]],
+s:["Bargain with me: you want to buy a carpet in the medina.","Is bargaining a good thing? Why?","Tell me about something you bought that was worth it."]},
+
+{t:"Phones and technology",i:"Words you use every day with your phone and computer.",
+w:[["charge","put electricity in your phone","I need to charge my phone."],
+["battery","the part that keeps electricity in a phone","My battery is almost dead."],
+["download","copy something from the internet to your device","Download the app from the store."],
+["update","a new version of software","The computer needs an update."],
+["password","secret word to open an account","I forgot my password."],
+["signal","the connection of your phone to the network","There is no signal in the mountains."],
+["screen","the glass part of a phone or computer you look at","The screen is broken."],
+["backup","an extra copy of your files","Always keep a backup of your files."],
+["app","a program on your phone","This app helps me learn English."],
+["Wi-Fi","wireless internet","What's the Wi-Fi password?"],
+["laptop","a computer you can carry","I work on my laptop."],
+["delete","remove; erase","Don't delete that email."]],
+s:["How do you use technology in your work?","What do you do when there is no signal?","Could you live without your phone for a week?"]},
+
+/* ===== PHASE 3 · WEEK 9 ===== */
+{t:"Meetings",i:"Words and phrases you hear in professional meetings.",
+w:[["agenda","the list of topics for a meeting","Let's look at the agenda."],
+["minutes","the written notes of a meeting","Who is taking the minutes?"],
+["attend","go to an event or meeting","Ten people will attend the meeting."],
+["postpone","move to a later date","We have to postpone the meeting."],
+["point out","show or tell something important","I want to point out a problem."],
+["summarize","say the main points in a short way","Let me summarize what we decided."],
+["action items","tasks people must do after a meeting","Let's review the action items."],
+["on the same page","we understand the same thing","Let's make sure we are on the same page."],
+["deadline","the last day or time to finish something","The deadline is next Friday."],
+["presentation","a talk to show information to a group","I have to give a presentation tomorrow."],
+["feedback","comments about how good your work is","Thank you for your feedback."],
+["participants","people who take part in something","There were twenty participants."]],
+s:["Describe a typical meeting at your work.","What makes a meeting useful?","Summarize the last meeting you attended."]},
+
+{t:"Projects and planning",i:"The language of planning a project.",
+w:[["milestone","an important stage in a project","The first milestone is the distribution."],
+["timeline","the plan of dates for a project","The timeline is very tight."],
+["budget","the money planned for something","We are within budget."],
+["resources","money, people and things you can use","We don't have enough resources."],
+["priority","the most important thing","Safety is our first priority."],
+["task","a piece of work","I have three tasks today."],
+["progress","moving forward; getting better","We made good progress this month."],
+["on track","going as planned","The project is on track."],
+["objective","what you want to achieve","The main objective is to support families."],
+["schedule","a plan of times and dates","What's the schedule for next week?"],
+["report","a document that gives information","I'm writing the monthly report."],
+["stakeholder","a person or group involved in a project","We met all the stakeholders."]],
+s:["What are the main milestones of a project you know?","What is your priority this week?","Is your work on track? Why or why not?"]},
+
+{t:"Problems and solutions at work",i:"How to explain a problem and suggest a solution in a professional way.",
+w:[["issue","a problem (more formal)","We have an issue with the transport."],
+["solution","the answer to a problem","We need a quick solution."],
+["challenge","something difficult","Winter is the biggest challenge."],
+["obstacle","something that stops you","The snow was a big obstacle."],
+["fix","repair; make it work again","Can you fix the printer?"],
+["prevent","stop something before it happens","We want to prevent the same problem."],
+["workaround","a temporary way to avoid a problem","We found a workaround for now."],
+["backup plan","a second plan if the first fails","We always have a backup plan."],
+["risk","the chance that something bad happens","There is a risk of flooding."],
+["cause","the reason for a problem","What was the cause of the delay?"],
+["improve","make better","We want to improve our service."],
+["urgent","needs action now","This is urgent. Please call me."]],
+s:["What is the biggest challenge in your work?","Tell me about a problem you fixed at work.","What is your backup plan when something goes wrong?"]},
+
+{t:"Emails and phone calls",i:"Ready phrases for professional emails and calls.",
+w:[["I'm calling about","the reason for my call is","I'm calling about the invoice."],
+["I'll get back to you","I will answer you later","Let me check, and I'll get back to you."],
+["Please find attached","the document is with this email","Please find attached the report."],
+["Thank you for your reply","polite words after someone answers your email","Thank you for your reply."],
+["I look forward to","I'm waiting happily for","I look forward to hearing from you."],
+["Hold on","wait a moment","Hold on, I'll check."],
+["breaking up","your voice is cutting on the phone","Sorry, you're breaking up."],
+["call me back","phone me again later","Could you call me back later?"],
+["Dear","a polite word to start an email","Dear Ms. Smith,"],
+["Best regards","a polite way to end an email","Best regards, Ziyad"],
+["I'm writing to","the reason for my email is","I'm writing to confirm our meeting."],
+["As discussed","as we said before","As discussed, the visit is on Monday."]],
+s:["Call a supplier and ask about a late delivery.","What do you say when the phone signal is bad?","Tell me how you start and end a professional email."]},
+
+{t:"Job interviews",i:"Words you need in a job interview.",
+w:[["strengths","the things you do well","My strengths are organization and patience."],
+["weaknesses","the things you don't do well","One of my weaknesses is public speaking."],
+["experience","the knowledge you get from doing work","I have three years of experience."],
+["skills","things you can do well because you learned them","What skills do you have?"],
+["apply for","ask officially for a job or place","I want to apply for this position."],
+["salary","the money you get every month for your job","What is the salary for this job?"],
+["team player","a person who works well with others","I'm a good team player."],
+["qualified","has the right studies or experience","She is qualified for the job."],
+["CV","a document about your studies and work","Please send me your CV."],
+["position","a job in a company or organization","The position is in Rabat."],
+["full-time","working all the normal hours of the week","Is it a full-time job?"],
+["hire","give someone a job","They want to hire two new people."]],
+s:["What are your strengths and weaknesses?","Why should a company hire you?","Tell me about your experience."]},
+
+/* ===== WEEK 10 ===== */
+{t:"The news",i:"Words you hear in the news.",
+w:[["headline","the big title of a news story","Did you see the headline today?"],
+["breaking news","very new and important news","Breaking news: a storm hit the coast."],
+["according to","as said by","According to the report, prices went up."],
+["announce","say something officially to the public","The ministry will announce the results."],
+["rise","going up","There was a rise in food prices."],
+["drop","going down","There was a drop in tourism."],
+["government","the people who lead a country","The government built new schools."],
+["crisis","a very serious and difficult situation","The country is facing a water crisis."],
+["journalist","a person who writes or reports the news","The journalist asked many questions."],
+["article","a piece of writing in a newspaper or website","I read an interesting article."],
+["statement","an official thing someone says or writes","The company made a statement."],
+["latest","the newest","What's the latest news?"]],
+s:["Tell me about a piece of news you heard this week.","How do you follow the news?","What news do you want to hear in the future?"]},
+
+{t:"Society and community",i:"Words about society and community work.",
+w:[["volunteer","a person who works for free to help","She works as a volunteer."],
+["charity","an organization that helps people in need","We gave clothes to a charity."],
+["poverty","being very poor","Poverty is a big problem in rural areas."],
+["unemployment","not having a job","Unemployment is high among young people."],
+["rural","in the countryside, not the city","Rural areas need more schools."],
+["urban","in the city","Urban life is very fast."],
+["inequality","when people don't have the same chances","We want to reduce inequality."],
+["support","help","The families need support after the earthquake."],
+["community","the people living in one area","The whole community helped."],
+["donation","money or things you give to help","Thank you for your donation."],
+["vulnerable","easy to hurt; needs extra protection","Old people are more vulnerable in winter."],
+["housing","houses and places for people to live","There is not enough housing in the city."]],
+s:["What are the biggest problems in rural Morocco?","Why do people volunteer?","How can organizations support the community?"]},
+
+{t:"Environment and climate",i:"Environment words you hear in reports and the news.",
+w:[["drought","a long time with no rain","The drought killed many animals."],
+["flood","a lot of water covers the land","The flood destroyed the bridge."],
+["pollution","dirty air, water or land","Pollution is a problem in big cities."],
+["waste","things people throw away","We must reduce plastic waste."],
+["recycle","use old things again to make new things","We recycle paper and bottles."],
+["climate change","the long-term change in the earth's weather","Climate change affects farmers."],
+["water shortage","not enough for drinking and farming","There is a water shortage in summer."],
+["renewable energy","energy from sun, wind or water","Morocco invests in renewable energy."],
+["plastic","a light material for bags and bottles","Don't use plastic bags."],
+["earthquake","when the ground shakes strongly","The earthquake destroyed many houses."],
+["wildlife","wild animals and plants","We must protect wildlife."],
+["protect","keep safe from danger","Trees protect the soil."]],
+s:["How does climate change affect Morocco?","What can people do to save water?","Do you recycle at home?"]},
+
+{t:"Education",i:"Words about studying, useful if you want to study abroad.",
+w:[["degree","what you get when you finish university","I have a degree in business management."],
+["scholarship","money to pay for your studies","I want to apply for a scholarship."],
+["course","a series of lessons","I'm taking an English course."],
+["enroll","officially join a school or course","You must enroll before September."],
+["graduate","finish university","She will graduate next year."],
+["assignment","a piece of work from a teacher","I have to finish my assignment."],
+["fail","not succeed in an exam","I was afraid to fail the exam."],
+["pass","succeed in an exam","I want to pass the IELTS."],
+["certificate","an official paper that shows you did something","I got a certificate after the training."],
+["lecture","a talk by a teacher at university","The lecture starts at nine."],
+["university","a place for higher studies","I studied at Cadi Ayyad University."],
+["homework","school work you do at home","The teacher gave us a lot of homework."]],
+s:["Tell me about your studies.","Why do some people want to study abroad?","What makes a good teacher?"]},
+
+{t:"Expressions with make and do",i:"Many people mix up make and do. Learn the full phrase.",n:"A simple rule: make = create something new. do = an activity or a job.",ne:"make a cake / do the dishes",
+w:[["make a decision","choose after thinking","I need to make a decision today."],
+["make a mistake","do something wrong","Don't worry if you make a mistake."],
+["make progress","get better step by step","You will make progress if you practice every day."],
+["make an effort","try hard","Please make an effort to come on time."],
+["make money","earn money","Families make money by selling honey."],
+["do your best","try as hard as you can","Just do your best."],
+["do me a favor","help me with something","Can you do me a favor?"],
+["do research","look for information to learn about something","I need to do research for my report."],
+["make a plan","decide what you will do and how","Let's make a plan for the trip."],
+["make friends","start new friendships","It's easy to make friends at university."],
+["do the shopping","buy food and things for the house","I do the shopping on Saturday."],
+["do exercise","move your body to stay healthy","I do exercise every morning."]],
+s:["What is a difficult decision you made?","What do you do when you make a mistake in English?","How can young people make money in the villages?"]},
+
+/* ===== WEEK 11 ===== */
+{t:"Expressions with take and have",i:"Many common phrases use take and have. People use them every day.",
+w:[["take a break","stop working for a short time","Let's take a break for ten minutes."],
+["take part in","join an activity","I want to take part in a training in Rabat."],
+["take care of","look after","Who will take care of the sheep?"],
+["take place","happen","The meeting will take place on Monday."],
+["it takes time","you need a lot of time for this","Learning a language, it takes time."],
+["have a look","look at something quickly","Can you have a look at my email?"],
+["have a chat","talk in a friendly way","Let's have a chat after work."],
+["have fun","enjoy yourself","We always have fun at weddings."],
+["take a photo","use a camera to make a picture","Can you take a photo of us?"],
+["take a seat","sit down (polite)","Please take a seat."],
+["have a rest","relax for a while","You look tired. Have a rest."],
+["have a go","try to do something","It looks difficult, but I'll have a go."]],
+s:["When do you usually take a break at work?","Tell me about an event you took part in.","What do you do to have fun?"]},
+
+{t:"Common idioms 1",i:"The meaning of an idiom is not the same as its words. People use them a lot.",
+w:[["a piece of cake","very easy","The exam was a piece of cake."],
+["break the ice","start talking to make people relaxed","He told a joke to break the ice."],
+["hit the road","leave; start a trip","It's late. Let's hit the road."],
+["call it a day","stop working for today","We're tired. Let's call it a day."],
+["under the weather","a little sick","I'm feeling under the weather today."],
+["the last straw","the final problem that makes you lose patience","Being late again was the last straw."],
+["once in a blue moon","very rarely","I go to the cinema once in a blue moon."],
+["on the go","always busy and moving","I'm always on the go."],
+["get cold feet","become afraid before something important","Many people get cold feet before their wedding."],
+["raining cats and dogs","very heavy rain","Take an umbrella. It's raining cats and dogs."],
+["on cloud nine","extremely happy","She was on cloud nine after the good news."],
+["sleep on it","wait until tomorrow to decide","I'm not sure. Let me sleep on it."]],
+s:["What was a piece of cake for you, but hard for others?","What do you do to break the ice with new people?","What do you do only once in a blue moon?"]},
+
+{t:"Common idioms 2",i:"More idioms you hear in movies and conversations.",
+w:[["get the hang of","learn how to do something well","You'll get the hang of it soon."],
+["keep an eye on","watch carefully","Can you keep an eye on my bag?"],
+["cost an arm and a leg","be very expensive","A new car can cost an arm and a leg."],
+["a blessing in disguise","something bad that becomes good later","Losing that job was a blessing in disguise."],
+["in hot water","in trouble","He's in hot water with his boss."],
+["speak your mind","say what you really think","Don't be shy. Speak your mind."],
+["better late than never","it's good you came, even if late","Better late than never!"],
+["hang in there","don't give up; be patient","It's hard, I know. Hang in there."],
+["out of the blue","suddenly, with no warning","He called me out of the blue."],
+["kill two birds with one stone","do two things with one action","I can kill two birds with one stone: visit my aunt and buy honey."],
+["cut corners","do something badly to save time or money","Don't cut corners on safety."],
+["pulling my leg","joking; trying to trick me","Are you pulling my leg?"]],
+s:["Tell me about something that was a blessing in disguise for you.","What did you get the hang of recently?","When is it difficult to speak your mind?"]},
+
+{t:"Describing places",i:"Strong adjectives to describe a place like an advanced speaker.",
+w:[["peaceful","calm and quiet","The village is very peaceful."],
+["lively","full of life and activity","Jemaa el-Fna is lively at night."],
+["remote","far from cities and other places","They live in a remote village."],
+["picturesque","pretty, like a painting","Chefchaouen is a picturesque town."],
+["run-down","old and in bad condition","The old building is run-down."],
+["spacious","big, with a lot of space","The new office is spacious."],
+["breathtaking","extremely beautiful","The view from the mountain is breathtaking."],
+["overcrowded","too full of people","The bus was overcrowded."],
+["noisy","with a lot of noise","My street is very noisy."],
+["modern","new, using new styles and ideas","Rabat has a modern train station."],
+["historic","important in history","Fes is a historic city."],
+["cozy","small, warm and comfortable","We stayed in a cozy little house."]],
+s:["Describe a remote village you visited.","Describe the most lively place you know.","Where would you like to live: somewhere peaceful or lively?"]},
+
+{t:"Describing experiences",i:"Words to tell about an experience and what it meant to you.",
+w:[["unforgettable","you will remember it forever","The trip was unforgettable."],
+["eye-opening","teaches you something new and surprising","Working in the villages was eye-opening."],
+["challenging","difficult in a way that tests you","The project is challenging."],
+["rewarding","makes you feel happy and satisfied","Helping people is very rewarding."],
+["disappointing","not as good as you hoped","The results were disappointing."],
+["overwhelming","too much to deal with","The first week was overwhelming."],
+["life-changing","changes the way you live in a big way","The earthquake was a life-changing event."],
+["worthwhile","good enough for the time or effort","Learning English is worthwhile."],
+["amazing","very surprising and very good","The concert was amazing."],
+["stressful","makes you worried and tense","Exams are stressful."],
+["fascinating","extremely interesting","The museum was fascinating."],
+["relaxing","makes you calm","A walk by the sea is relaxing."]],
+s:["What is the most rewarding part of your job?","Tell me about an eye-opening experience.","What was the most challenging week of your life?"]},
+
+/* ===== WEEK 12 ===== */
+{t:"Preferences and wishes",i:"How to say what you like and don't like in a natural way.",
+w:[["I'd rather","I prefer to","I'd rather stay at home tonight."],
+["I can't stand","I hate","I can't stand loud music."],
+["I'm a big fan of","I really like","I'm a big fan of football."],
+["I wish","I want something that is not true now","I wish I had more time."],
+["I'd love to","I really want to","I'd love to visit Canada."],
+["not my cup of tea","not something I like","Horror movies are not my cup of tea."],
+["I don't mind","it's OK for me","I don't mind working on Saturday."],
+["I'm looking forward to","I'm excited about something in the future","I'm looking forward to the holidays."],
+["I prefer","I like this more than that","I prefer the mountains to the sea."],
+["I'm not keen on","I don't like very much","I'm not keen on fish."],
+["My favorite","the one I like the most","My favorite food is couscous."],
+["I really enjoy","I like doing it a lot","I really enjoy cooking."]],
+s:["What can't you stand?","What are you looking forward to?","If you could choose, would you rather work in Morocco or abroad?"]},
+
+{t:"Advice and suggestions",i:"How to give advice or suggest something politely.",
+w:[["You should","it's a good idea for you to","You should drink more water."],
+["Why don't you","a friendly way to suggest","Why don't you take a break?"],
+["How about","what do you think of (+ verb-ing)","How about meeting tomorrow?"],
+["If I were you","if I was in your situation","If I were you, I would take the job."],
+["It might be a good idea","maybe it's good to","It might be a good idea to call him first."],
+["You'd better","you should (or there will be a problem)","You'd better leave now."],
+["Have you thought about","did you consider","Have you thought about studying abroad?"],
+["Let's","we should (I suggest we do it together)","Let's go!"],
+["Make sure","check that it happens","Make sure you lock the door."],
+["Don't forget to","remember to","Don't forget to call your mother."],
+["I suggest","my idea is that","I suggest we start early."],
+["You could","one possible idea is","You could ask your teacher."]],
+s:["Give advice to someone who wants to learn English quickly.","Your friend is always tired. What do you tell him?","Suggest a plan for this weekend."]},
+
+{t:"Complaints and apologies",i:"How to complain politely and apologize in a professional way.",
+w:[["I'm sorry for","I apologize for","I'm sorry for the delay."],
+["I apologize for","I'm sorry for (formal)","I apologize for the mistake."],
+["It won't happen again","I will not do this again","It won't happen again."],
+["I'd like to complain about","I'm not happy with (formal)","I'd like to complain about the service."],
+["This isn't what I ordered","you brought me the wrong thing","Excuse me, this isn't what I ordered."],
+["No worries","it's OK; no problem","No worries, it happens."],
+["It's my fault","I made the mistake","I'm sorry. It's my fault."],
+["I'm not satisfied with","I'm not happy with the quality","I'm not satisfied with the quality."],
+["Excuse me","a polite way to get attention","Excuse me, can you help me?"],
+["I'm afraid","polite way to give bad news","I'm afraid the room is not ready."],
+["Don't worry","it's OK; relax","Don't worry. I'll fix it."],
+["Could you check","please look again to make sure","Could you check the bill, please?"]],
+s:["Apologize to a partner because a report is late.","Complain to a supplier because a delivery arrived late.","Tell me about a time you had to apologize."]},
+
+{t:"Persuading and negotiating",i:"How to convince someone or reach an agreement.",
+w:[["convince","make someone believe or agree","I tried to convince him to come."],
+["offer","what someone says they will give","They made us a good offer."],
+["compromise","an agreement where both sides give a little","We found a compromise."],
+["benefit","something good you get","What is the benefit for the families?"],
+["meet halfway","each side gives a little","Let's meet halfway: 40 dirhams."],
+["It's a deal","we agree","OK, it's a deal!"],
+["consider","think about carefully","Please consider our proposal."],
+["in return","as an exchange","We give training, and in return they share results."],
+["agree on","decide together","We need to agree on a price."],
+["proposal","a written plan or idea you suggest","We sent the proposal to the donor."],
+["negotiate","discuss to reach an agreement","We need to negotiate the contract."],
+["final offer","the last price or deal you will give","This is my final offer."]],
+s:["Convince a supplier to give you a better price.","Convince someone to fund a new project.","Tell me about a compromise you made."]},
+
+{t:"Ambitions and the future",i:"How to talk about your goals and the future, for example in an interview or a scholarship application.",
+w:[["goal","something you want to achieve","My goal is to reach a C1 level."],
+["dream","something you really hope for","My dream is to study abroad."],
+["achieve","succeed in doing something","I want to achieve my goals."],
+["ambition","a strong wish to be successful","He has a lot of ambition."],
+["in the long run","after a long time; in the future","In the long run, English will help my career."],
+["plan to","intend to; want to","I plan to apply next year."],
+["career","the jobs you do during your life","I want a career in international development."],
+["abroad","in another country","I want to study abroad."],
+["hope to","want and expect to","I hope to find a better job."],
+["one day","at some time in the future","One day, I will visit Canada."],
+["succeed","do what you tried to do","I know you will succeed."],
+["opportunity","a good chance","This job is a great opportunity."]],
+s:["Where do you see yourself in five years?","What is your biggest dream?","What have you achieved in this program?"]}
+];
+const PHASES=[{n:1,t:"Speaking basics",from:1,to:20},{n:2,t:"Conversation tools",from:21,to:40},{n:3,t:"Fluency",from:41,to:60}];
+
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+function say(t){try{const s=speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.9;s.speak(u)}catch(e){}}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+
+/* setup */
+const sel=$("lesson");
+sel.append(new Option("Random mix (all lessons)","0"));
+LESSONS.forEach((L,i)=>sel.append(new Option("Lesson "+(i+1)+": "+L.t,String(i+1))));
+const last=store.get("wm_last",{l:"1",v:"6"});sel.value=last.l;$("level").value=last.v;
+function bestKey(){return "wm_best_"+sel.value+"_"+$("level").value}
+function showBest(){const b=store.get(bestKey(),null);$("best").textContent=b?("Your best here: "+fmt(b.t)+" · "+b.m+" moves"):""}
+sel.onchange=$("level").onchange=showBest;showBest();
+
+let G=null,timer=null;
+function pool(){const n=+sel.value;
+ if(n)return LESSONS[n-1].w.map(w=>({w:w[0],d:w[1],e:w[2]}));
+ const all=[];LESSONS.forEach(L=>L.w.forEach(w=>all.push({w:w[0],d:w[1],e:w[2]})));return all}
+
+function start(){
+ const n=+$("level").value;store.set("wm_last",{l:sel.value,v:String(n)});
+ const picks=shuffle(pool()).slice(0,n);
+ const cards=shuffle(picks.flatMap((p,i)=>[{id:i,t:"w",txt:p.w},{id:i,t:"d",txt:p.d}]));
+ G={picks,cards,open:[],done:0,moves:0,sec:0,lock:false,n};
+ $("win").classList.add("hide");
+ const cols=window.innerWidth<600?(n===4?2:3):(n===4?4:n===6?4:4);
+ const b=$("board");b.style.gridTemplateColumns="repeat("+cols+",1fr)";b.innerHTML="";
+ cards.forEach((c,k)=>{const el=document.createElement("div");el.className="c";
+  el.innerHTML='<div class="in"><div class="f back">?</div><div class="f front '+c.t+'"></div></div>';
+  el.querySelector(".front").textContent=c.txt;el.onclick=()=>flip(k,el);c.el=el;b.append(el)});
+ clearInterval(timer);timer=setInterval(()=>{G.sec++;$("time").textContent=fmt(G.sec)},1000);
+ upd();$("time").textContent="0:00";
+ b.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function upd(){$("moves").textContent=G.moves;$("pairs").textContent=G.done+"/"+G.n}
+function flip(k,el){
+ if(!G||G.lock)return;const c=G.cards[k];
+ if(el.classList.contains("open")||el.classList.contains("done"))return;
+ el.classList.add("open");G.open.push(c);
+ if(c.t==="w")say(c.txt);
+ if(G.open.length<2)return;
+ G.moves++;const[a,b]=G.open;G.open=[];
+ if(a.id===b.id&&a.t!==b.t){
+  a.el.classList.add("done");b.el.classList.add("done");a.el.classList.remove("open");b.el.classList.remove("open");
+  G.done++;upd();const p=G.picks[a.id];setTimeout(()=>say(p.w),250);
+  if(G.done===G.n)setTimeout(win,600);
+ }else{
+  G.lock=true;upd();a.el.classList.add("wrong");b.el.classList.add("wrong");
+  setTimeout(()=>{[a,b].forEach(x=>x.el.classList.remove("open","wrong"));G.lock=false},900);
+ }
+}
+function win(){
+ clearInterval(timer);
+ const extra=G.moves-G.n,stars=extra<=G.n*.5?3:extra<=G.n*1.25?2:1;
+ const k=bestKey(),b=store.get(k,null);let rec=false;
+ if(!b||G.sec<b.t||(G.sec===b.t&&G.moves<b.m)){store.set(k,{t:G.sec,m:G.moves});rec=true}
+ showBest();
+ const w=$("win");w.classList.remove("hide");
+ w.innerHTML='<div class="stars">'+"★".repeat(stars)+"☆".repeat(3-stars)+'</div><h2>Well done!</h2>'+
+  '<div>'+fmt(G.sec)+' · '+G.moves+' moves'+(rec?' · <b style="color:var(--back)">New best!</b>':'')+'</div>'+
+  '<div class="row" style="justify-content:center;margin-top:12px"><button id="again">Play again</button>'+
+  (+sel.value&&+sel.value<LESSONS.length?'<button class="ghost" id="next">Next lesson →</button>':'')+'</div>'+
+  '<div class="list"></div>';
+ const list=w.querySelector(".list");
+ G.picks.forEach(p=>{const it=document.createElement("div");it.className="item";
+  const bb=document.createElement("b");bb.textContent=p.w;bb.style.cursor="pointer";bb.title="Listen";bb.onclick=()=>say(p.w);
+  const sp=document.createElement("span");sp.textContent=p.d;const ii=document.createElement("i");ii.textContent=p.e;sp.append(ii);
+  it.append(bb,sp);list.append(it)});
+ $("again").onclick=start;
+ const nx=$("next");if(nx)nx.onclick=()=>{sel.value=String(+sel.value+1);showBest();start()};
+ w.scrollIntoView({behavior:"smooth"});
+}
+$("start").onclick=start;
+if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+</script>
+</body>
+</html>
